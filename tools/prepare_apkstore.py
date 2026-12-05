@@ -303,7 +303,7 @@ See NOTICE.md and LICENSE for upstream attribution and license terms.
 def validate_identity():
     forbidden = []
     for path in ROOT.rglob("*"):
-        if not path.is_file() or ".git" in path.parts or path.name == "LICENSE":
+        if not path.is_file() or ".git" in path.parts or ".github" in path.parts or path == ROOT / "tools/prepare_apkstore.py" or path.name == "LICENSE":
             continue
         content = read_text(path)
         if content is None:
