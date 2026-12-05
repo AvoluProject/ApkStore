@@ -76,7 +76,7 @@ fun AppListScreen(
     val availableCategories by viewModel.categories.collectAsStateWithLifecycle()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
-    val titles = listOf("Today", "Apps", "Search", "Arcade")
+    val titles = listOf("Today", "Apps", "Games", "Arcade", "Search")
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -98,6 +98,9 @@ fun AppListScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onNavigateToUpdates) {
+                        Icon(painterResource(R.drawable.ic_sync), contentDescription = "Updates")
+                    }
                     IconButton(onClick = onNavigateToRepos) {
                         Icon(painterResource(R.drawable.ic_list), contentDescription = "Repositories")
                     }
@@ -124,20 +127,20 @@ fun AppListScreen(
                 NavigationBarItem(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    icon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
-                    label = { Text("Search") },
+                    icon = { Icon(painterResource(R.drawable.ic_new_releases), contentDescription = null) },
+                    label = { Text("Games") },
                 )
                 NavigationBarItem(
                     selected = selectedTab == 3,
                     onClick = { selectedTab = 3 },
-                    icon = { Icon(painterResource(R.drawable.ic_new_releases), contentDescription = null) },
+                    icon = { Icon(painterResource(R.drawable.ic_history), contentDescription = null) },
                     label = { Text("Arcade") },
                 )
                 NavigationBarItem(
-                    selected = false,
-                    onClick = onNavigateToUpdates,
-                    icon = { Icon(painterResource(R.drawable.ic_sync), contentDescription = null) },
-                    label = { Text("Updates") },
+                    selected = selectedTab == 4,
+                    onClick = { selectedTab = 4 },
+                    icon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+                    label = { Text("Search") },
                 )
             }
         },
@@ -156,15 +159,23 @@ fun AppListScreen(
                 onAppClick = onAppClick,
                 modifier = Modifier.padding(padding),
             )
-            2 -> SearchFeed(
-                state = viewModel.searchQuery,
+            2 -> GamesFeed(
                 apps = apps,
+                categories = availableCategories,
+                selectedCategories = selectedCategories,
+                onToggleCategory = viewModel::toggleCategory,
                 onAppClick = onAppClick,
                 modifier = Modifier.padding(padding),
             )
-            else -> ArcadeFeed(
+            3 -> ArcadeFeed(
                 apps = apps,
                 categories = availableCategories,
+                onAppClick = onAppClick,
+                modifier = Modifier.padding(padding),
+            )
+            else -> SearchFeed(
+                state = viewModel.searchQuery,
+                apps = apps,
                 onAppClick = onAppClick,
                 modifier = Modifier.padding(padding),
             )
@@ -257,6 +268,53 @@ private fun AppsFeed(
         item { SectionHeading("All apps", apps.size.toString() + " available") }
         items(apps, key = { it.appId }) { app ->
             AppStoreRow(app = app, onClick = { onAppClick(app.packageName.name) })
+        }
+    }
+}
+
+@Composable
+private fun GamesFeed(
+    apps: List<AppMinimal>,
+    categories: List<DefaultName>,
+    selectedCategories: Set<DefaultName>,
+    onToggleCategory: (DefaultName) -> Unit,
+    onAppClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val gameCategories = remember(categories) {
+        categories.filter {
+            it.contains("game", ignoreCase = true) ||
+                it.contains("arcade", ignoreCase = true)
+        }
+    }
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 26.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            Text("Games", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.ExtraBold)
+            Text("Play, explore, and support open-source game makers.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (gameCategories.isNotEmpty()) {
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(gameCategories) { category ->
+                        FilterChip(
+                            selected = category in selectedCategories,
+                            onClick = { onToggleCategory(category) },
+                            label = { Text(category) },
+                        )
+                    }
+                }
+            }
+        }
+        if (apps.isEmpty()) {
+            item { EmptyCatalogCard("No games found", "Try another category or sync your repositories.") }
+        } else {
+            items(apps, key = { "games-" + it.appId }) { app ->
+                AppStoreRow(app = app, onClick = { onAppClick(app.packageName.name) })
+            }
         }
     }
 }
