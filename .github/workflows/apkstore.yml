@@ -1,0 +1,98 @@
+name: ApkStore Android Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apkstore-android-\${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Import, rebrand, and build ApkStore
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout ApkStore
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Import Droid-ify engine and apply ApkStore identity
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ ! -f app/build.gradle.kts ]; then
+            git clone --depth 1 https://github.com/Droid-ify/client.git "$RUNNER_TEMP/droidify"
+
+            rsync -a \
+              --exclude='.git/' \
+              --exclude='.github/' \
+              --exclude='metadata/' \
+              --exclude='assets/' \
+              --exclude='.run/' \
+              --exclude='app/src/debug/assets/' \
+              --exclude='app/src/androidTest/assets/' \
+              --exclude='app/src/test/resources/' \
+              "$RUNNER_TEMP/droidify/" ./
+
+            python3 -m py_compile tools/prepare_apkstore.py
+            python3 tools/prepare_apkstore.py
+
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            if ! git diff --cached --quiet; then
+              git commit -m "Import engine and deliver ApkStore App Store redesign"
+              git push origin HEAD:main
+            fi
+          else
+            echo "ApkStore source import already exists; building current source."
+          fi
+
+      - name: Install Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ] && [ -n "\${ANDROID_HOME:-}" ]; then
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "sdkmanager was not found on this runner."
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        shell: bash
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleDebug --stacktrace --no-daemon
+
+      - name: Upload ApkStore debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ApkStore-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
