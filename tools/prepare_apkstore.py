@@ -58,6 +58,12 @@ def rename_package_directories():
     for path in list(ROOT.rglob("*DroidifyDatabase*")):
         path.rename(path.with_name(path.name.replace("DroidifyDatabase", "ApkStoreDatabase")))
 
+    for path in list(ROOT.rglob("*")):
+        if "com.looker.droidify" in path.name:
+            path.rename(path.with_name(path.name.replace(
+                "com.looker.droidify", "com.avolu.apkstore"
+            )))
+
 def patch_manifest():
     path = ROOT / "app/src/main/AndroidManifest.xml"
     xml = path.read_text(encoding="utf-8")
