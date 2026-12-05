@@ -20,9 +20,12 @@ def replace_text_everywhere():
         ("Droid-ify", "ApkStore"),
         ("Droidify", "ApkStore"),
         ("droidify", "apkstore"),
+        ("https://github.com/ApkStore/client", "https://github.com/AvoluProject/ApkStore"),
+        ("https://apkstore.eu.org", "https://github.com/AvoluProject/ApkStore"),
+        ("https://apkstore.app", "https://github.com/AvoluProject/ApkStore"),
     ]
     for path in ROOT.rglob("*"):
-        if not path.is_file() or ".git" in path.parts or path.name == "LICENSE":
+        if not path.is_file() or ".git" in path.parts or ".github" in path.parts or path == ROOT / "tools/prepare_apkstore.py" or path.name == "LICENSE":
             continue
         content = read_text(path)
         if content is None:
@@ -97,6 +100,11 @@ def patch_gradle():
                   '        versionName = "1.0.0-alpha.1"', text, count=1)
     text = re.sub(r'(?m)^\s*versionCode\s*=\s*\d+',
                   '        versionCode = 1', text, count=1)
+    text = re.sub(
+        r"compileSdk\s*\{\s*version\s*=\s*release\(37\)\s*\{\s*minorApiLevel\s*=\s*1\s*\}\s*\}",
+        "compileSdk = 36",
+        text,
+    )
     path.write_text(text, encoding="utf-8")
 
     path = ROOT / "settings.gradle.kts"
