@@ -1,0 +1,23 @@
+package com.avolu.apkstore.di
+
+import android.content.Context
+import com.avolu.apkstore.datastore.SettingsRepository
+import com.avolu.apkstore.installer.InstallManager
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object InstallModule {
+
+    @Singleton
+    @Provides
+    fun providesInstaller(
+        @ApplicationContext context: Context,
+        settingsRepository: SettingsRepository,
+    ): InstallManager = InstallManager(context, settingsRepository)
+}
